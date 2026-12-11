@@ -4,18 +4,12 @@ using UnityEngine.InputSystem;
 
 public class Controller : MonoBehaviour
 {
-    // --- Movement settings ---
-    [SerializeField] private float moveSpeed = 5f;
-    [SerializeField] private float jumpForce = 5f;
+    // --- Data ---
+    [SerializeField] private PlayerData playerData;
 
     // --- Ground check settings ---
     [SerializeField] private float groundCheckSize = 0.5f;
     [SerializeField] private LayerMask groundLayer;
-
-    // --- Dash settings ---
-    [SerializeField] private float dashPower = 10f;
-    [SerializeField] private float dashDuration = 0.2f;
-    [SerializeField] private float dashCooldown = 1f;
 
     // --- Input ---
     [SerializeField] private float input;
@@ -23,10 +17,23 @@ public class Controller : MonoBehaviour
     private float facingDirection = 1f;
     private bool canDash = true;
     private bool isDashing;
+    private float currentStamina;
+   
 
     // --- Components ---
     [SerializeField] private Rigidbody2D rb;
     [SerializeField] private Transform groundCheck;
+
+    private float MoveSpeed => playerData != null ? playerData.moveSpeed : 5f;
+    private float JumpForce => playerData != null ? playerData.jumpForce : 5f;
+    private float DashPower => playerData != null ? playerData.dashPower : 10f;
+    private float DashDuration => playerData != null ? playerData.dashDuration : 0.2f;
+    private float DashCooldown => playerData != null ? playerData.dashCooldown : 1f;
+    public int MaxStamina => playerData != null ? playerData.maxStamina : 100;
+    private int DashStamina => playerData != null ? playerData.dashStamina : 10;
+    public float CurrentStamina => currentStamina;
+
+    
 
     private void Awake()
     {
@@ -44,12 +51,26 @@ public class Controller : MonoBehaviour
         {
             groundLayer = LayerMask.GetMask("Ground");
         }
+
+        if (playerData == null)
+        {
+            Debug.LogWarning("PlayerData belum dipasang di Controller. Menggunakan nilai default.", this);
+        }
+
+        if(currentStamina != MaxStamina)
+        {
+            currentStamina = MaxStamina;
+        }
     }
 
     private void FixedUpdate()
     {
         Movement();
         GroundCheck();
+    }
+    private void Update()
+    {
+        StaminaController();
     }
 
     public void OnMove(InputAction.CallbackContext ctx)
@@ -65,7 +86,7 @@ public class Controller : MonoBehaviour
     {
         if (ctx.performed && isGrounded && !isDashing)
         {
-            rb.linearVelocityY = jumpForce;
+            rb.linearVelocityY = JumpForce;
         }
     }
 
@@ -73,10 +94,15 @@ public class Controller : MonoBehaviour
     {
         if (ctx.performed && canDash && !isDashing && rb != null)
         {
-            StartCoroutine(Dash());
+            StartCoroutine(DashLaunch());
+            Dash();
         }
     }
-
+    private void StaminaController()
+    {
+        if (currentStamina != MaxStamina)
+            currentStamina += playerData.staminaRegeneration * Time.deltaTime;
+    }
     private void Movement()
     {
         if (isDashing)
@@ -84,24 +110,27 @@ public class Controller : MonoBehaviour
             return;
         }
 
-        rb.linearVelocityX = input * moveSpeed;
+        rb.linearVelocityX = input * MoveSpeed;
     }
-
-    private IEnumerator Dash()
+    private void Dash()
+    {
+        currentStamina -= DashStamina;
+    }
+    private IEnumerator DashLaunch()
     {
         canDash = false;
         isDashing = true;
 
         float originalGravity = rb.gravityScale;
         rb.gravityScale = 0f;
-        rb.linearVelocity = new Vector2(facingDirection * dashPower, 0f);
+        rb.linearVelocity = new Vector2(facingDirection * DashPower, 0f);
 
-        yield return new WaitForSeconds(dashDuration);
+        yield return new WaitForSeconds(DashDuration);
 
         rb.gravityScale = originalGravity;
         isDashing = false;
 
-        yield return new WaitForSeconds(dashCooldown);
+        yield return new WaitForSeconds(DashCooldown);
         canDash = true;
     }
 
