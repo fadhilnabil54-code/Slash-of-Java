@@ -1,15 +1,39 @@
 using System.Collections;
+using NUnit.Framework;
+using Unity.Mathematics;
+using UnityEditor;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-public class Controller : MonoBehaviour
+public class PlayerController : MonoBehaviour
 {
     // --- Data ---
     [SerializeField] private PlayerData playerData;
 
+    // --- Animator ---
+    [SerializeField] private Animator animator;
+    [SerializeField] private Transform gfx;
+    private static readonly int SpeedHash = Animator.StringToHash("speed");
+    
     // --- Ground check settings ---
     [SerializeField] private float groundCheckSize = 0.5f;
     [SerializeField] private LayerMask groundLayer;
+
+    // --- State ---
+    private enum Mode
+    {
+        Idle,
+        Attack
+    }
+
+    [SerializeField] private Mode currentMode;
+    [SerializeField] private float attackModeDuration = 3f;
+    [SerializeField] private float currentDuration;
+
+    // --- Attack ---
+    private bool isAttacking;
+    private static readonly int AttackHash = Animator.StringToHash("attack");
+    private static readonly int AttackModeHash = Animator.StringToHash("attackMode");
 
     // --- Input ---
     [SerializeField] private float input;
@@ -18,6 +42,7 @@ public class Controller : MonoBehaviour
     private bool canDash = true;
     private bool isDashing;
     private float currentStamina;
+    private bool isFacingRight = true;
    
 
     // --- Components ---
@@ -57,10 +82,22 @@ public class Controller : MonoBehaviour
             Debug.LogWarning("PlayerData belum dipasang di Controller. Menggunakan nilai default.", this);
         }
 
-        if(currentStamina != MaxStamina)
+        if (currentStamina != MaxStamina)
         {
             currentStamina = MaxStamina;
         }
+
+        if (gfx == null)
+        {
+            gfx = gameObject.transform.parent.Find("Gfx");
+        }
+
+        if (animator == null)
+        {
+            animator = gfx.GetComponent<Animator>();
+        }
+
+        currentMode = Mode.Idle;
     }
 
     private void FixedUpdate()
@@ -71,6 +108,9 @@ public class Controller : MonoBehaviour
     private void Update()
     {
         StaminaController();
+        AnimationController();
+        ModeController();
+        Flip();
     }
 
     public void OnMove(InputAction.CallbackContext ctx)
@@ -98,6 +138,42 @@ public class Controller : MonoBehaviour
             Dash();
         }
     }
+
+    public void OnAttack(InputAction.CallbackContext ctx)
+    {
+        if (ctx.performed && !isAttacking && !isDashing && animator != null)
+        {
+            StartCoroutine(PerformAttack());
+            ChangeMode(Mode.Attack, attackModeDuration);
+        }
+    }
+    private void ModeController()
+    {
+        if (animator == null)
+            return;
+
+        if (currentMode == Mode.Attack)
+        {
+
+            if (currentDuration > 0)
+            {
+                currentDuration = Mathf.Max(currentDuration - Time.deltaTime, 0);
+            }
+            else
+                ChangeMode(Mode.Idle, 0);
+        }
+        animator.SetBool("attackMode", currentMode == Mode.Attack);
+    }
+    private void ChangeMode(Mode m, float duration)
+    {
+        currentDuration = duration;
+        if (m == currentMode)
+        {
+            return;
+        }
+        currentMode = m;
+    }
+
     private void StaminaController()
     {
         if (currentStamina != MaxStamina)
@@ -133,6 +209,29 @@ public class Controller : MonoBehaviour
         yield return new WaitForSeconds(DashCooldown);
         canDash = true;
     }
+    private IEnumerator PerformAttack()
+    {
+        isAttacking = true;
+        animator.ResetTrigger(AttackHash);
+        animator.SetTrigger(AttackHash);
+
+        while (!animator.GetCurrentAnimatorStateInfo(0).IsName("Attack"))
+        {
+            yield return null;
+        }
+
+        while (animator.GetCurrentAnimatorStateInfo(0).IsName("Attack") ||
+               animator.IsInTransition(0))
+        {
+            yield return null;
+        }
+
+        isAttacking = false;
+    }
+    private void AnimationController()
+    {
+        animator.SetFloat(SpeedHash, Mathf.Abs(rb.linearVelocityX));
+    }
 
     private void GroundCheck()
     {
@@ -149,6 +248,17 @@ public class Controller : MonoBehaviour
         ) != null;
     }
 
+    private void Flip()
+    {   
+        Vector3 localScale;
+        if(isFacingRight && facingDirection <0 || !isFacingRight&& facingDirection > 0)
+        {
+            isFacingRight = !isFacingRight;
+            localScale = gfx.localScale;
+            localScale.x *= -1;
+            gfx.localScale = localScale;   
+        }
+    }
     private void OnDrawGizmos()
     {
         if (groundCheck == null)

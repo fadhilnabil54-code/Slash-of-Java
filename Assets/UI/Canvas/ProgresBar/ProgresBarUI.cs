@@ -4,7 +4,7 @@ using UnityEngine.UI;
 public class ProgresBarUI : MonoBehaviour
 {
     public Slider slider;
-    public Controller controller;
+    public PlayerController controller;
 
     private void Start()
     {
