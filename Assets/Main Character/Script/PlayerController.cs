@@ -1,7 +1,4 @@
 using System.Collections;
-using NUnit.Framework;
-using Unity.Mathematics;
-using UnityEditor;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -149,8 +146,7 @@ public class PlayerController : MonoBehaviour
     }
     private void Dash()
     {
-        currentStamina = Mathf.Max(currentStamina -= DashStamina, 0f);
-
+        currentStamina = Mathf.Max(currentStamina - DashStamina, 0f);
     }
     private IEnumerator DashLaunch()
     {
@@ -214,7 +210,6 @@ public class PlayerController : MonoBehaviour
     }
     private void ChangeMode(Mode m)
     {
-        ;
         if (m == currentMode)
         {
             return;
