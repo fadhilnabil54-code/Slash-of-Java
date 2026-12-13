@@ -41,7 +41,7 @@ public class PlayerController : MonoBehaviour
     private float facingDirection = 1f;
     private bool canDash = true;
     private bool isDashing;
-    private float currentStamina;
+    [SerializeField] private float currentStamina;
     private bool isFacingRight = true;
    
 
@@ -121,6 +121,15 @@ public class PlayerController : MonoBehaviour
             facingDirection = Mathf.Sign(input);
         }
     }
+    private void Movement()
+    {
+        if (isDashing)
+        {
+            return;
+        }
+
+        rb.linearVelocityX = input * MoveSpeed;
+    }
 
     public void OnJump(InputAction.CallbackContext ctx)
     {
@@ -132,65 +141,16 @@ public class PlayerController : MonoBehaviour
 
     public void OnDash(InputAction.CallbackContext ctx)
     {
-        if (ctx.performed && canDash && !isDashing && rb != null)
+        if (ctx.performed && canDash && !isDashing && rb != null && currentStamina >= DashStamina)
         {
             StartCoroutine(DashLaunch());
             Dash();
         }
     }
-
-    public void OnAttack(InputAction.CallbackContext ctx)
-    {
-        if (ctx.performed && !isAttacking && !isDashing && animator != null)
-        {
-            StartCoroutine(PerformAttack());
-            ChangeMode(Mode.Attack, attackModeDuration);
-        }
-    }
-    private void ModeController()
-    {
-        if (animator == null)
-            return;
-
-        if (currentMode == Mode.Attack)
-        {
-
-            if (currentDuration > 0)
-            {
-                currentDuration = Mathf.Max(currentDuration - Time.deltaTime, 0);
-            }
-            else
-                ChangeMode(Mode.Idle, 0);
-        }
-        animator.SetBool("attackMode", currentMode == Mode.Attack);
-    }
-    private void ChangeMode(Mode m, float duration)
-    {
-        currentDuration = duration;
-        if (m == currentMode)
-        {
-            return;
-        }
-        currentMode = m;
-    }
-
-    private void StaminaController()
-    {
-        if (currentStamina != MaxStamina)
-            currentStamina += playerData.staminaRegeneration * Time.deltaTime;
-    }
-    private void Movement()
-    {
-        if (isDashing)
-        {
-            return;
-        }
-
-        rb.linearVelocityX = input * MoveSpeed;
-    }
     private void Dash()
     {
-        currentStamina -= DashStamina;
+        currentStamina = Mathf.Max(currentStamina -= DashStamina, 0f);
+
     }
     private IEnumerator DashLaunch()
     {
@@ -208,6 +168,16 @@ public class PlayerController : MonoBehaviour
 
         yield return new WaitForSeconds(DashCooldown);
         canDash = true;
+    }
+
+    public void OnAttack(InputAction.CallbackContext ctx)
+    {
+        if (ctx.performed && !isAttacking && !isDashing && animator != null)
+        {
+            StartCoroutine(PerformAttack());
+            ChangeMode(Mode.Attack);
+            currentDuration = attackModeDuration;
+        }
     }
     private IEnumerator PerformAttack()
     {
@@ -228,6 +198,36 @@ public class PlayerController : MonoBehaviour
 
         isAttacking = false;
     }
+    private void ModeController()
+    {
+        if (animator == null)
+            return;
+
+        if (currentDuration > 0)
+        {
+            currentDuration = Mathf.Max(currentDuration - Time.deltaTime, 0);
+        }
+        else
+            ChangeMode(Mode.Idle);
+
+        animator.SetBool("attackMode", currentMode == Mode.Attack);
+    }
+    private void ChangeMode(Mode m)
+    {
+        ;
+        if (m == currentMode)
+        {
+            return;
+        }
+        currentMode = m;
+    }
+
+    private void StaminaController()
+    {
+        if (currentStamina < MaxStamina)
+            currentStamina = Mathf.Min(currentStamina += playerData.staminaRegeneration * Time.deltaTime, MaxStamina);
+    }
+
     private void AnimationController()
     {
         animator.SetFloat(SpeedHash, Mathf.Abs(rb.linearVelocityX));
