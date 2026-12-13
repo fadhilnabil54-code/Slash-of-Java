@@ -1,4 +1,5 @@
 using System.Collections;
+using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -32,6 +33,14 @@ public class PlayerController : MonoBehaviour
     private static readonly int AttackHash = Animator.StringToHash("attack");
     private static readonly int AttackModeHash = Animator.StringToHash("attackMode");
 
+    // --- Jump ---
+    [SerializeField] private bool isJump;
+    private bool isFall;
+    [SerializeField] private float fallDuration = 1f;
+    [SerializeField] private float currentFallDuration;
+    private bool canLanding;
+    private static readonly int LandingHash = Animator.StringToHash("landing");
+
     // --- Input ---
     [SerializeField] private float input;
     [SerializeField] private bool isGrounded;
@@ -40,7 +49,7 @@ public class PlayerController : MonoBehaviour
     private bool isDashing;
     [SerializeField] private float currentStamina;
     private bool isFacingRight = true;
-   
+    private static readonly int JumpHash = Animator.StringToHash("isJump");
 
     // --- Components ---
     [SerializeField] private Rigidbody2D rb;
@@ -97,17 +106,18 @@ public class PlayerController : MonoBehaviour
         currentMode = Mode.Idle;
     }
 
-    private void FixedUpdate()
-    {
-        Movement();
-        GroundCheck();
-    }
     private void Update()
     {
         StaminaController();
         AnimationController();
         ModeController();
         Flip();
+    }
+    private void FixedUpdate()
+    {
+        Movement();
+        GroundCheck();
+        Jumping();
     }
 
     public void OnMove(InputAction.CallbackContext ctx)
@@ -132,10 +142,15 @@ public class PlayerController : MonoBehaviour
     {
         if (ctx.performed && isGrounded && !isDashing)
         {
+            isJump = true;
             rb.linearVelocityY = JumpForce;
         }
     }
-
+    private void Jumping()
+    {
+        animator.SetBool(JumpHash, isJump);
+        Debug.Log(currentFallDuration);
+    }
     public void OnDash(InputAction.CallbackContext ctx)
     {
         if (ctx.performed && canDash && !isDashing && rb != null && currentStamina >= DashStamina)
@@ -236,11 +251,42 @@ public class PlayerController : MonoBehaviour
             return;
         }
 
+        bool wasGrounded = isGrounded;
+
         isGrounded = Physics2D.OverlapCircle(
             groundCheck.position,
             groundCheckSize,
             groundLayer
         ) != null;
+
+        if (!isGrounded)
+        {
+            if (rb.linearVelocityY < 0)
+            {
+                isFall = true;
+                currentFallDuration += Time.fixedDeltaTime;
+            }
+            if (currentFallDuration >= fallDuration)
+            {
+                canLanding = true;
+            }
+        }
+        else
+        {
+            if (!wasGrounded && canLanding && animator != null)
+            {
+                animator.SetTrigger(LandingHash);
+                canLanding = false;
+            }
+
+            if (rb.linearVelocityY <= 0.001f)
+            {
+                isJump = false;
+            }
+            isFall = false;
+            currentFallDuration = 0f;
+        }
+
     }
 
     private void Flip()

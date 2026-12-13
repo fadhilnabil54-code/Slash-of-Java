@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: PlayerData
   m_EditorClassIdentifier: Assembly-CSharp::PlayerData
   moveSpeed: 5
-  jumpForce: 5
+  jumpForce: 10
   dashPower: 20
   dashDuration: 0.2
   dashCooldown: 1
